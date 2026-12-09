@@ -4,8 +4,11 @@ import { useCallback, useEffect, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   Copy,
   Info,
+  RefreshCw,
   ShieldCheck,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -57,18 +60,24 @@ type LastRegistration = {
 export function WhatsappWizard() {
   const [connection, setConnection] = useState<Connection | null>(null);
   const [webhook, setWebhook] = useState<WebhookInfo | null>(null);
+  const [hasEmbedded, setHasEmbedded] = useState(false);
+  const [manualOpen, setManualOpen] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [registration, setRegistration] = useState<LastRegistration | null>(
     null
   );
 
   const refetch = useCallback(async () => {
-    const [c, w] = await Promise.all([
+    const [c, w, e] = await Promise.all([
       fetch("/api/settings/whatsapp").then((r) => (r.ok ? r.json() : null)),
       fetch("/api/settings/webhook").then((r) => (r.ok ? r.json() : null)),
-    ]).catch(() => [null, null]);
+      fetch("/api/settings/whatsapp/embedded", { cache: "no-store" })
+        .then((r) => r.ok)
+        .catch(() => false),
+    ]).catch(() => [null, null, false]);
     if (c) setConnection(c.connection);
     if (w) setWebhook(w);
+    setHasEmbedded(Boolean(e));
     setLoaded(true);
   }, []);
 
@@ -116,6 +125,7 @@ export function WhatsappWizard() {
             </p>
           </div>
           <Badge variant="success">Conectado</Badge>
+          <SincronizarCoexistencia />
           <Desconectar
             onHecho={() => {
               setRegistration(null);
@@ -137,17 +147,45 @@ export function WhatsappWizard() {
         <RegistrationNotice registration={registration.result} afterSave />
       )}
 
-      <ConnectForm
-        // 066 — Se rehace si la conexión cambia por «Conectar con Meta»:
-        // los campos toman los IDs nuevos.
-        key={connection?.phoneNumberId ?? "sin-conexion"}
-        existing={connection}
-        registration={registration?.from === "save" ? registration.result : null}
-        onRegistration={(result) =>
-          setRegistration(result ? { result, from: "save" } : null)
-        }
-        onSaved={() => void refetch()}
-      />
+      {hasEmbedded && connection?.status !== "reconnect_required" ? (
+        <div className="space-y-3">
+          <button
+            type="button"
+            onClick={() => setManualOpen((v) => !v)}
+            className="flex w-full items-center justify-between rounded-lg border bg-card px-4 py-3 text-left text-sm font-medium transition hover:bg-muted/40"
+          >
+            <span>Conexión manual avanzada (WABA ID / Phone Number ID / Token)</span>
+            {manualOpen ? (
+              <ChevronDown className="h-4 w-4 text-muted-foreground" />
+            ) : (
+              <ChevronRight className="h-4 w-4 text-muted-foreground" />
+            )}
+          </button>
+          {manualOpen && (
+            <ConnectForm
+              key={connection?.phoneNumberId ?? "sin-conexion"}
+              existing={connection}
+              registration={registration?.from === "save" ? registration.result : null}
+              onRegistration={(result) =>
+                setRegistration(result ? { result, from: "save" } : null)
+              }
+              onSaved={() => void refetch()}
+            />
+          )}
+        </div>
+      ) : (
+        <ConnectForm
+          // 066 — Se rehace si la conexión cambia por «Conectar con Meta»:
+          // los campos toman los IDs nuevos.
+          key={connection?.phoneNumberId ?? "sin-conexion"}
+          existing={connection}
+          registration={registration?.from === "save" ? registration.result : null}
+          onRegistration={(result) =>
+            setRegistration(result ? { result, from: "save" } : null)
+          }
+          onSaved={() => void refetch()}
+        />
+      )}
 
       {webhook && (
         <WebhookCard
@@ -162,6 +200,54 @@ export function WhatsappWizard() {
 
       {/* 047 — Lo que llegó y no pudo entrar a la bandeja. */}
       {connection && <EntregasCard />}
+    </div>
+  );
+}
+
+function SincronizarCoexistencia() {
+  const [syncing, setSyncing] = useState(false);
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+
+  async function sync() {
+    setSyncing(true);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/settings/whatsapp/sync", { method: "POST" });
+      const data = (await res.json().catch(() => null)) as
+        | { ok?: boolean; message?: string; error?: { message?: string } }
+        | null;
+      if (res.ok && data?.ok) {
+        setNotice({ ok: true, text: data.message ?? "Sincronización solicitada a Meta." });
+      } else {
+        setNotice({
+          ok: false,
+          text: data?.error?.message ?? "No se pudo solicitar la sincronización.",
+        });
+      }
+    } catch {
+      setNotice({ ok: false, text: "Sin conexión con el servidor." });
+    } finally {
+      setSyncing(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col items-end gap-1">
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={syncing}
+        onClick={() => void sync()}
+      >
+        <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`} />
+        {syncing ? "Sincronizando…" : "Sincronizar historial"}
+      </Button>
+      {notice && (
+        <span className={`text-xs ${notice.ok ? "text-success-text" : "text-danger-text"}`}>
+          {notice.text}
+        </span>
+      )}
     </div>
   );
 }

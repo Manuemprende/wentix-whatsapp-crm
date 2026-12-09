@@ -35,6 +35,7 @@ export function BrandMark({
         stroke="currentColor"
         strokeWidth={BRAND_MARK_STROKE}
         strokeLinecap="round"
+        strokeLinejoin="round"
         fill="none"
       />
       <path
@@ -42,6 +43,7 @@ export function BrandMark({
         stroke={cyan}
         strokeWidth={BRAND_MARK_STROKE}
         strokeLinecap="round"
+        strokeLinejoin="round"
         fill="none"
       />
     </svg>

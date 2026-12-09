@@ -45,7 +45,7 @@
 # ============================================================
 services:
   app:
-    image: ghcr.io/kevinrivm/vocero-crm:${VOCERO_CRM_VERSION:-2.12.2}
+    image: wentix-whatsapp-crm:local
     build: .
     restart: unless-stopped
     environment:
@@ -54,6 +54,8 @@ services:
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY}
       META_WEBHOOK_VERIFY_TOKEN: ${META_WEBHOOK_VERIFY_TOKEN}
+      META_APP_ID: ${META_APP_ID:-}
+      META_EMBEDDED_CONFIG_ID: ${META_EMBEDDED_CONFIG_ID:-}
       META_APP_SECRET: ${META_APP_SECRET:-}
       META_GRAPH_API_VERSION: ${META_GRAPH_API_VERSION:-v25.0}
       OPENROUTER_API_TOKEN: ${OPENROUTER_API_TOKEN:-}
