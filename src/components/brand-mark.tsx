@@ -3,6 +3,8 @@ import {
   BRAND_CYAN,
   BRAND_CYAN_ON_TILE,
   BRAND_MARK_BODY,
+  BRAND_MARK_BUBBLE,
+  BRAND_MARK_HANDSET,
   BRAND_MARK_STROKE,
   BRAND_MARK_TAIL,
   isVoceroName,
@@ -17,9 +19,8 @@ import { cn } from "@/lib/utils";
 export type BrandingMark = Pick<Branding, "name" | "accent" | "favicon">;
 
 /**
- * El trazo de la marca: la "v" caligráfica con remate cian de vocerocrm.com.
- * El cuerpo hereda `currentColor`; píntalo con `text-brand` (o blanco sobre el
- * mosaico) y el remate sigue siendo cian.
+ * Isotipo WACRM (Infinito + burbuja de WhatsApp con auricular en degradado
+ * verde esmeralda → teal → azul rey).
  */
 export function BrandMark({
   className,
@@ -29,32 +30,46 @@ export function BrandMark({
   cyan?: string;
 }) {
   return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" className={className}>
+    <svg viewBox="0 0 120 120" aria-hidden="true" className={className} fill="none">
+      <defs>
+        <linearGradient id="wacrm-g-left" x1="12" y1="24" x2="66" y2="96" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#0ea58a" />
+          <stop offset="55%" stopColor="#0f766e" />
+          <stop offset="100%" stopColor="#1e40af" />
+        </linearGradient>
+        <linearGradient id="wacrm-g-right" x1="48" y1="22" x2="108" y2="98" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor={cyan} />
+          <stop offset="50%" stopColor="#10b981" />
+          <stop offset="100%" stopColor="#1d4ed8" />
+        </linearGradient>
+        <linearGradient id="wacrm-g-bubble" x1="56" y1="30" x2="102" y2="92" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#10b981" />
+          <stop offset="55%" stopColor="#0d9488" />
+          <stop offset="100%" stopColor="#1d4ed8" />
+        </linearGradient>
+      </defs>
       <path
         d={BRAND_MARK_BODY}
-        stroke="currentColor"
+        stroke="url(#wacrm-g-left)"
         strokeWidth={BRAND_MARK_STROKE}
         strokeLinecap="round"
         strokeLinejoin="round"
-        fill="none"
       />
       <path
         d={BRAND_MARK_TAIL}
-        stroke={cyan}
+        stroke="url(#wacrm-g-right)"
         strokeWidth={BRAND_MARK_STROKE}
         strokeLinecap="round"
         strokeLinejoin="round"
-        fill="none"
       />
+      <path d={BRAND_MARK_BUBBLE} fill="url(#wacrm-g-bubble)" />
+      <path d={BRAND_MARK_HANDSET} fill="#ffffff" />
     </svg>
   );
 }
 
 /**
- * Mosaico cuadrado con degradado del acento: es el favicon en grande. Con un
- * logo subido lleva el logo (el MISMO archivo y la MISMA URL versionada que
- * la pestaña, así lo que se sube en Ajustes → Marca se ve en los dos sitios);
- * sin él, la "v" de Vocero o la inicial del nombre white-label.
+ * Mosaico cuadrado con el isotipo WACRM (o el logo subido en Ajustes → Marca).
  */
 export function BrandTile({
   branding,
@@ -63,25 +78,26 @@ export function BrandTile({
   branding: BrandingMark;
   className?: string;
 }) {
+  const isDefaultMark = !branding.favicon && isVoceroName(branding.name);
   return (
     <span
       className={cn(
-        "brand-tile flex shrink-0 items-center justify-center overflow-hidden text-brand-fg",
+        isDefaultMark
+          ? "flex shrink-0 items-center justify-center overflow-hidden bg-slate-950 text-white shadow-sm ring-1 ring-white/10"
+          : "brand-tile flex shrink-0 items-center justify-center overflow-hidden text-brand-fg",
         className
       )}
       aria-hidden
     >
       {branding.favicon ? (
-        // Sin next/image a propósito: es un archivo de una ruta propia, ya
-        // pequeño; pasarlo por el optimizador sería trabajo para no ahorrar.
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={faviconHref(branding)}
           alt=""
           className="h-full w-full object-contain"
         />
-      ) : isVoceroName(branding.name) ? (
-        <BrandMark className="h-[64%] w-[64%]" cyan={BRAND_CYAN_ON_TILE} />
+      ) : isDefaultMark ? (
+        <BrandMark className="h-[84%] w-[84%]" cyan={BRAND_CYAN_ON_TILE} />
       ) : (
         <span className="font-bold leading-none">{faviconInitial(branding.name)}</span>
       )}

@@ -45,7 +45,7 @@ export type Branding = {
 };
 
 export const DEFAULT_BRANDING: Branding = {
-  name: "Wentix CRM",
+  name: "WACRM",
   accent: "#0d5bff",
   currency: DEFAULT_CURRENCY,
   favicon: null,
