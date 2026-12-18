@@ -1,6 +1,6 @@
 {
   "name": "wentix-whatsapp-crm",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Wentix AI WhatsApp CRM — CRM open source self-hosted con Coexistencia oficial de Meta (WhatsApp Business App + Cloud API), agente IA y Laboratorio de pruebas",
   "license": "MIT",
   "type": "module",

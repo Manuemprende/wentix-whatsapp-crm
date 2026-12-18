@@ -4,11 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
-  ChevronDown,
-  ChevronRight,
   Copy,
   Info,
-  RefreshCw,
   ShieldCheck,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -26,6 +23,8 @@ type Connection = {
   displayPhoneNumber: string | null;
   verifiedName: string | null;
   status: "connected" | "reconnect_required";
+  /** 082 — Convive con la app WhatsApp Business del teléfono. */
+  coexistencia?: boolean;
   tokenLast4: string;
 };
 
@@ -60,24 +59,18 @@ type LastRegistration = {
 export function WhatsappWizard() {
   const [connection, setConnection] = useState<Connection | null>(null);
   const [webhook, setWebhook] = useState<WebhookInfo | null>(null);
-  const [hasEmbedded, setHasEmbedded] = useState(false);
-  const [manualOpen, setManualOpen] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [registration, setRegistration] = useState<LastRegistration | null>(
     null
   );
 
   const refetch = useCallback(async () => {
-    const [c, w, e] = await Promise.all([
+    const [c, w] = await Promise.all([
       fetch("/api/settings/whatsapp").then((r) => (r.ok ? r.json() : null)),
       fetch("/api/settings/webhook").then((r) => (r.ok ? r.json() : null)),
-      fetch("/api/settings/whatsapp/embedded", { cache: "no-store" })
-        .then((r) => r.ok)
-        .catch(() => false),
-    ]).catch(() => [null, null, false]);
+    ]).catch(() => [null, null]);
     if (c) setConnection(c.connection);
     if (w) setWebhook(w);
-    setHasEmbedded(Boolean(e));
     setLoaded(true);
   }, []);
 
@@ -95,15 +88,32 @@ export function WhatsappWizard() {
         <div className="flex flex-wrap items-start gap-2 rounded-lg border border-danger-soft bg-danger-tint p-4 text-sm">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
           <div className="min-w-[12rem] flex-1">
-            <p className="font-medium text-danger-text">
-              El token de WhatsApp expiró o fue revocado.
-            </p>
-            <p className="text-danger-text opacity-80">
-              Los envíos están pausados. Pega un token nuevo abajo y prueba la
-              conexión para reconectar.
-            </p>
+            {connection.coexistencia ? (
+              <>
+                <p className="font-medium text-danger-text">
+                  Meta desconectó el número de la app WhatsApp Business.
+                </p>
+                <p className="text-danger-text opacity-80">
+                  Pasa si se desconecta desde el teléfono, si la app lleva más
+                  de dos semanas sin abrirse o si el número cambió de teléfono.
+                  Los envíos están pausados: vuelve a conectarlo con «Conectar
+                  con Meta».
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="font-medium text-danger-text">
+                  El token de WhatsApp expiró o fue revocado.
+                </p>
+                <p className="text-danger-text opacity-80">
+                  Los envíos están pausados. Pega un token nuevo abajo y prueba la
+                  conexión para reconectar.
+                </p>
+              </>
+            )}
           </div>
           <Desconectar
+            coexistencia={connection.coexistencia}
             onHecho={() => {
               setRegistration(null);
               void refetch();
@@ -123,10 +133,16 @@ export function WhatsappWizard() {
               {connection.verifiedName ? `${connection.verifiedName} · ` : ""}
               token …{connection.tokenLast4}
             </p>
+            {connection.coexistencia && (
+              <p className="mt-1 text-success-text opacity-80">
+                Funciona junto con la app WhatsApp Business de tu teléfono: lo
+                que contestes ahí aparece en la bandeja.
+              </p>
+            )}
           </div>
           <Badge variant="success">Conectado</Badge>
-          <SincronizarCoexistencia />
           <Desconectar
+            coexistencia={connection.coexistencia}
             onHecho={() => {
               setRegistration(null);
               void refetch();
@@ -135,8 +151,8 @@ export function WhatsappWizard() {
         </div>
       )}
 
-      {/* 066 — La conexión oficial con Meta. Sin la app configurada en la
-          instancia no se dibuja y queda solo el alta manual de abajo. */}
+      {/* 066 — La conexión oficial con Meta. 081: sin app de Meta, la
+          tarjeta pide sus datos; el alta manual de abajo sigue igual. */}
       <EmbeddedSignup
         onConnected={(r) => {
           setRegistration({ result: r.webhook as WebhookRegistration, from: "embedded" });
@@ -147,45 +163,17 @@ export function WhatsappWizard() {
         <RegistrationNotice registration={registration.result} afterSave />
       )}
 
-      {hasEmbedded && connection?.status !== "reconnect_required" ? (
-        <div className="space-y-3">
-          <button
-            type="button"
-            onClick={() => setManualOpen((v) => !v)}
-            className="flex w-full items-center justify-between rounded-lg border bg-card px-4 py-3 text-left text-sm font-medium transition hover:bg-muted/40"
-          >
-            <span>Conexión manual avanzada (WABA ID / Phone Number ID / Token)</span>
-            {manualOpen ? (
-              <ChevronDown className="h-4 w-4 text-muted-foreground" />
-            ) : (
-              <ChevronRight className="h-4 w-4 text-muted-foreground" />
-            )}
-          </button>
-          {manualOpen && (
-            <ConnectForm
-              key={connection?.phoneNumberId ?? "sin-conexion"}
-              existing={connection}
-              registration={registration?.from === "save" ? registration.result : null}
-              onRegistration={(result) =>
-                setRegistration(result ? { result, from: "save" } : null)
-              }
-              onSaved={() => void refetch()}
-            />
-          )}
-        </div>
-      ) : (
-        <ConnectForm
-          // 066 — Se rehace si la conexión cambia por «Conectar con Meta»:
-          // los campos toman los IDs nuevos.
-          key={connection?.phoneNumberId ?? "sin-conexion"}
-          existing={connection}
-          registration={registration?.from === "save" ? registration.result : null}
-          onRegistration={(result) =>
-            setRegistration(result ? { result, from: "save" } : null)
-          }
-          onSaved={() => void refetch()}
-        />
-      )}
+      <ConnectForm
+        // 066 — Se rehace si la conexión cambia por «Conectar con Meta»:
+        // los campos toman los IDs nuevos.
+        key={connection?.phoneNumberId ?? "sin-conexion"}
+        existing={connection}
+        registration={registration?.from === "save" ? registration.result : null}
+        onRegistration={(result) =>
+          setRegistration(result ? { result, from: "save" } : null)
+        }
+        onSaved={() => void refetch()}
+      />
 
       {webhook && (
         <WebhookCard
@@ -204,54 +192,6 @@ export function WhatsappWizard() {
   );
 }
 
-function SincronizarCoexistencia() {
-  const [syncing, setSyncing] = useState(false);
-  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
-
-  async function sync() {
-    setSyncing(true);
-    setNotice(null);
-    try {
-      const res = await fetch("/api/settings/whatsapp/sync", { method: "POST" });
-      const data = (await res.json().catch(() => null)) as
-        | { ok?: boolean; message?: string; error?: { message?: string } }
-        | null;
-      if (res.ok && data?.ok) {
-        setNotice({ ok: true, text: data.message ?? "Sincronización solicitada a Meta." });
-      } else {
-        setNotice({
-          ok: false,
-          text: data?.error?.message ?? "No se pudo solicitar la sincronización.",
-        });
-      }
-    } catch {
-      setNotice({ ok: false, text: "Sin conexión con el servidor." });
-    } finally {
-      setSyncing(false);
-    }
-  }
-
-  return (
-    <div className="flex flex-col items-end gap-1">
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        disabled={syncing}
-        onClick={() => void sync()}
-      >
-        <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`} />
-        {syncing ? "Sincronizando…" : "Sincronizar historial"}
-      </Button>
-      {notice && (
-        <span className={`text-xs ${notice.ok ? "text-success-text" : "text-danger-text"}`}>
-          {notice.text}
-        </span>
-      )}
-    </div>
-  );
-}
-
 /**
  * Soltar el número.
  *
@@ -259,7 +199,13 @@ function SincronizarCoexistencia() {
  * instante — no es un ajuste, es apagar el canal. Lo que NO hace es borrar la
  * bandeja, y el aviso lo dice: sin eso, nadie se atreve a tocarlo.
  */
-function Desconectar({ onHecho }: { onHecho: () => void }) {
+function Desconectar({
+  onHecho,
+  coexistencia = false,
+}: {
+  onHecho: () => void;
+  coexistencia?: boolean;
+}) {
   const [confirmando, setConfirmando] = useState(false);
   const [yendo, setYendo] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -296,6 +242,8 @@ function Desconectar({ onHecho }: { onHecho: () => void }) {
     <div className="flex flex-wrap items-center gap-2">
       <span className="text-xs text-muted-foreground">
         Dejarás de recibir y enviar. Tus conversaciones se quedan.
+        {coexistencia &&
+          " Desconéctalo también en tu teléfono: WhatsApp Business → Ajustes → Cuenta → Plataforma para empresas."}
       </span>
       <Button
         variant="outline"
